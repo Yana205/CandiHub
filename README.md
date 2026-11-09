@@ -2,6 +2,9 @@
 
 A Unity 6 (`6000.5.6f1`) URP 2D project.
 
+Play Here
+https://yanaifraimov.itch.io/mochi-mochi-bakery
+
 ## Requirements
 
 - **Unity `6000.5.6f1`** — install this exact version through Unity Hub. The
