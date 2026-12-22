@@ -274,6 +274,13 @@ namespace PanDulce.Runtime
         /// <summary>The drawn badge is cream, so its figure has to darken to stay legible.</summary>
         static Color BadgeInk(Sprite art) => art != null ? Palette.Crust : Palette.Cream;
 
+        /// <summary>The slab stays; only the two original buttons come and go.</summary>
+        public void ShowButtons(bool on)
+        {
+            if (buttonRoot != null && buttonRoot.gameObject.activeSelf != on) buttonRoot.gameObject.SetActive(on);
+            if (clearRoot != null && clearRoot.gameObject.activeSelf != on) clearRoot.gameObject.SetActive(on);
+        }
+
         public void Sync(float charge, bool ready, bool boostsOn, float now)
         {
             if (!IsBuilt) return;

@@ -100,7 +100,7 @@ namespace PanDulce.Editor
                           Transform content, Transform lineT)
         {
             // Same rails as the save-time fold: inside the box, above the floor.
-            float clamped = Mathf.Clamp(simY, 10f, tuning.FloorY - 30f);
+            float clamped = Mathf.Clamp(simY, -40f, tuning.FloorY - 30f);   // -29 is the box's back rim
             if (Mathf.Abs(clamped - tuning.TopOutLine) > 0.05f)
             {
                 Undo.RecordObject(tuning, "Move danger line");

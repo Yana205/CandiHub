@@ -54,18 +54,24 @@ namespace PanDulce.Runtime
                                                 database != null ? database.TierSize(tier) : 1f);
             float x = Mathf.Clamp(aimX, wallL + r, wallR - r);
 
-            // Only x follows the finger; y and z stay at the authored height.
+            // Only x follows the finger; y and z stay at the authored height. The node itself
+            // was dragged sideways in the scene, which drew the dessert 23 px left of where it
+            // really fell — so its own offset is taken back out here.
+            float lx = x * StageCoords.PX - transform.localPosition.x;
             if (line != null)
-                line.transform.localPosition = new Vector3(x * StageCoords.PX, lineHome.y, lineHome.z);
+                line.transform.localPosition = new Vector3(lx, lineHome.y, lineHome.z);
             if (held != null)
-                held.transform.localPosition = new Vector3(x * StageCoords.PX, heldHome.y, heldHome.z);
-            HeldSimPos = new Vector2(x, HeldY);
+                held.transform.localPosition = new Vector3(lx, heldHome.y, heldHome.z);
+            HeldSimPos = new Vector2(x, HeldY - transform.localPosition.y / StageCoords.PX);
 
             if (tier == shownTier && skin == shownSkin) return;
             shownTier = tier;
             shownSkin = skin;
             if (database != null && held != null) held.sprite = database.Pastry(tier, skin);
             ViewFactory.SetIcon(held, r);   // r already carries the dessert's size
+            if (held != null && database != null)
+                held.transform.localScale = Vector3.Scale(held.transform.localScale,
+                                                          new Vector3(database.BoxShape(tier).x, database.BoxShape(tier).y, 1f));
         }
     }
 }

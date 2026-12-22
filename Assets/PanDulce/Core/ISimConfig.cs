@@ -105,6 +105,12 @@ namespace PanDulce.Core
         // --- Challenge layer, ported from Docs/web-reference (§13 decision) ---
         bool TopOut { get; }
         float TopOutLine { get; }
+        /// <summary>How much of a dessert's radius counts when it is judged against the line.
+        /// 0 = its centre has to cross (classic); 1 = its top edge does, which is what a
+        /// player can see: "it is sticking out of the box".</summary>
+        float TopOutEdge { get; }
+        /// <summary>Height a dropped dessert starts from, sim px y-down.</summary>
+        float DropY { get; }
         float TopOutGrace { get; }
         bool ShowDangerLine { get; }
 

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using PanDulce.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace PanDulce.Runtime
 {
@@ -45,6 +46,18 @@ namespace PanDulce.Runtime
         [SerializeField] NextPlaqueView nextPlaque;
         [SerializeField] PointerInput pointer;
         [SerializeField] SfxPlayer sfx;
+
+        // --- Player help (hint, box warning, helpers, sale effects) ---
+        // Built in Awake rather than authored, so none of it touches Main.unity.
+        FirstHintView hintView;
+        BoxWarningView warningView;
+        HelperView helperView;
+        SellEffectsView sellFx;
+        Transform stageRoot;
+        public FirstHint Hint { get; private set; }
+        public BoxWarning Warning { get; private set; }
+        public SaleStreak Streak { get; private set; }
+        public CoinTicker Coins { get; private set; }
 
         // --- Core state ---
         public MergeSim Sim { get; private set; }
@@ -124,7 +137,49 @@ namespace PanDulce.Runtime
             TopOut = new TopOutWatch();
 
             Shop.Reset(tuning);
+            BuildPlayerHelp();
         }
+
+        void BuildPlayerHelp()
+        {
+            Hint = new FirstHint();
+            Warning = new BoxWarning();
+            Streak = new SaleStreak();
+            Coins = new CoinTicker();
+
+            var fitter = playRoot != null ? playRoot.GetComponentInParent<StageFitter>() : null;
+            stageRoot = fitter != null ? fitter.transform : transform;
+            UiSkin skin = topBar != null ? topBar.Skin : null;
+
+            hintView = MakeView<FirstHintView>("FirstHint", stageRoot);
+            hintView.Init(database);
+            helperView = MakeView<HelperView>("Helpers", stageRoot);
+            helperView.Init(database, skin);
+            sellFx = MakeView<SellEffectsView>("SellEffects", stageRoot);
+            sellFx.Init(skin);
+            warningView = MakeView<BoxWarningView>("BoxWarning",
+                clothShakeRoot != null ? clothShakeRoot.transform : stageRoot);
+            warningView.Init();
+        }
+
+        static T MakeView<T>(string name, Transform parent) where T : MonoBehaviour
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            return go.AddComponent<T>();
+        }
+
+        /// <summary>World point → stage px, through the real transforms, so a view that was
+        /// moved or scaled in the scene is still hit where it is drawn.</summary>
+        Vector2 WorldToStage(Vector3 world)
+        {
+            Vector3 p = stageRoot.InverseTransformPoint(world);
+            return new Vector2(p.x / StageCoords.PX, -p.y / StageCoords.PX);
+        }
+
+        Vector2 SimToStage(float x, float y)
+            => playRoot != null ? WorldToStage(playRoot.TransformPoint(StageCoords.Stage(x, y)))
+                                : StageCoords.SimToStage(new Vector2(x, y));
 
         void OnEnable()
         {
@@ -134,6 +189,7 @@ namespace PanDulce.Runtime
             Shop.CustomerArrived += OnCustomerArrived;
             Shop.StateChanged += OnShopStateChanged;
             if (pointer != null) pointer.Released += OnPointerReleased;
+            sellFx.CoinLanded += OnCoinLanded;
         }
 
         void OnDisable()
@@ -145,6 +201,7 @@ namespace PanDulce.Runtime
             Shop.CustomerArrived -= OnCustomerArrived;
             Shop.StateChanged -= OnShopStateChanged;
             if (pointer != null) pointer.Released -= OnPointerReleased;
+            if (sellFx != null) sellFx.CoinLanded -= OnCoinLanded;
             if (Current == this) Current = null;
         }
 
@@ -186,14 +243,67 @@ namespace PanDulce.Runtime
                 Shop.Tick(dt, Sim.Now, tuning, Day.TimerRuns && Time.time >= clockHoldUntil);
 
                 if (TopOut.Tick(dt, Sim.Bodies, Sim.Now, tuning)) EndRun();
+                Warning.Tick(Sim.Bodies, Sim.Now, tuning, TopOut);
             }
 
             UpdateHover();
             UpdateServeHold(rawDt);
             WatchDropLanding();
             SyncViews();
+            SyncPlayerHelp(rawDt);
+            SwitchStyles();
             ApplyCamShake();
             HandleServeTimeout(dt);
+        }
+
+        void SyncPlayerHelp(float dt)
+        {
+            Body match = null;      // the lowest dessert the held one would merge with
+            for (int i = 0; i < Sim.Bodies.Count; i++)
+                if (Sim.Bodies[i].tier == Sim.CurTier && (match == null || Sim.Bodies[i].y > match.y))
+                    match = Sim.Bodies[i];
+            hintView.Sync(tuning.Hint, Hint.Visible(tuning.Hint) && !GameOver, dt, match != null,
+                          match != null ? SimToStage(match.x, tuning.DropY) : Vector2.zero,
+                          match != null ? SimToStage(match.x, match.y) : Vector2.zero,
+                          database != null ? database.Pastry(Sim.CurTier, Sim.CurSkin) : null,
+                          TierTable.EffectiveRadius(Sim.CurTier, tuning));
+
+            warningView.Sync(GameOver ? BoxLevel.Calm : Warning.Level, Warning.SecondsLeft,
+                             tuning.TopOutLine, tuning.WallLeft, tuning.WallRight, dt);
+
+            helperView.Sync(tuning.Helper, Streak.Count, Purse.Coins, tuning.HelperShakeCost,
+                            tuning.HelperTossCost, Sim.HasAnyUpToTier(ClearanceMaxTier),
+                            Sim.Bodies.Count > 0, GameOver ? BoxLevel.Calm : Warning.Level, dt);
+
+            bool holding = holdTarget != null;
+            sellFx.SyncHold(holding, holding ? SimToStage(holdTarget.x, holdTarget.y) : Vector2.zero,
+                            holding ? TierTable.Er(holdTarget, tuning) * 1.5f : 0f, holdT / HoldServeSec);
+        }
+
+        /// <summary>
+        /// Playtest keys, Editor and development builds only: 1 2 3 pick the hint (and show it
+        /// again), 4 is the original buttons, 5 6 7 pick the helper. Writes to Tuning, so the
+        /// last pick is what the asset keeps.
+        /// </summary>
+        void SwitchStyles()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            int hint = kb.digit1Key.wasPressedThisFrame ? 1 : kb.digit2Key.wasPressedThisFrame ? 2
+                     : kb.digit3Key.wasPressedThisFrame ? 3 : 0;
+            if (hint > 0) { tuning.Data.hintStyle = hint; Hint.ShowAgain(); }
+            int helper = kb.digit4Key.wasPressedThisFrame ? 0 : kb.digit5Key.wasPressedThisFrame ? 1
+                       : kb.digit6Key.wasPressedThisFrame ? 2 : kb.digit7Key.wasPressedThisFrame ? 3 : -1;
+            if (helper >= 0) tuning.Data.helperStyle = helper;
+#endif
+        }
+
+        void OnCoinLanded(int value)
+        {
+            Coins.Land(value);
+            if (topBar != null) topBar.BumpCoins();
+            if (sfx != null) sfx.Play("coin");
         }
 
         /// <summary>
@@ -283,7 +393,8 @@ namespace PanDulce.Runtime
         {
             if (pendingBubbleTier >= 0 && Time.time >= pendingBubbleAt)
             {
-                if (bubble != null) bubble.Show(pendingBubbleTier, Time.time);
+                if (bubble != null) bubble.Show(pendingBubbleTier, Time.time,
+                                                CoinPurse.ServePay(tuning, pendingBubbleTier));
                 if (sfx != null) sfx.Play("pop");   // the reveal gets its own beat
                 pendingBubbleTier = -1;
             }
@@ -309,13 +420,16 @@ namespace PanDulce.Runtime
                 effects.NextReady(aim.HeldSimPos, Sim.CurTier, tuning.ParticleScale);
             heldShown = canDrop;
 
+            // The dashed line stays as the edit-mode handle for the lose height; in play
+            // BoxWarningView speaks for it, and only when there is something to say.
             if (dangerLine != null)
-                dangerLine.Sync(tuning.TopOut, tuning.ShowDangerLine, tuning.TopOutLine,
-                                TopOut.Blinking, Sim.Now, tuning.WallLeft, tuning.WallRight);
+                dangerLine.Sync(false, false, tuning.TopOutLine, false, Sim.Now,
+                                tuning.WallLeft, tuning.WallRight);
 
             if (fold != null) fold.Sync(Day.CloseT, CurrentClothColor);
-            if (topBar != null) topBar.Sync(Shop.Served, Purse.Coins);
-            if (boostBar != null)
+            if (topBar != null) topBar.Sync(Shop.Served, Coins.Shown(Purse.Coins));
+            if (boostBar != null) boostBar.ShowButtons(OriginalButtons);
+            if (boostBar != null && OriginalButtons)
             {
                 // Finger-on-face state feeds the press squash; the READY rising edge earns
                 // sparkles on the button so the charge-up visibly pays off.
@@ -346,6 +460,8 @@ namespace PanDulce.Runtime
             if (nextPlaque != null && canDrop) nextPlaque.Sync(Sim.NextTier, Sim.NextSkin);
         }
 
+        bool OriginalButtons => tuning.Helper == HelperStyle.Original;
+
         Color CurrentClothColor
             => Palette.ClothSwatches[Mathf.Abs(tuning.ClothColorIndex) % Palette.ClothSwatches.Length];
 
@@ -360,14 +476,23 @@ namespace PanDulce.Runtime
                 return;
             }
 
-            if (boostBar != null && tuning.BoostsOn && HitStage(simPos, boostBar.ButtonRect))
+            HelperTap tap = helperView.Hit(tuning.Helper, SimToStage(simPos.x, simPos.y));
+            if (tap != HelperTap.None)
+            {
+                pressOnDessert = false;
+                if (!(tap == HelperTap.Shake ? BuyShake() : TossSmall(tuning.HelperTossCost)))
+                    helperView.Deny(tap);
+                return;
+            }
+
+            if (boostBar != null && OriginalButtons && tuning.BoostsOn && HitStage(simPos, boostBar.ButtonRect))
             {
                 if (!TryShake()) boostBar.Deny(Sim.Now);
                 else boostBar.FireShake(Sim.Now);
                 return;
             }
 
-            if (boostBar != null && tuning.BoostsOn && HitStage(simPos, boostBar.ClearanceRect))
+            if (boostBar != null && OriginalButtons && tuning.BoostsOn && HitStage(simPos, boostBar.ClearanceRect))
             {
                 if (!TryClearance()) boostBar.DenyClearance(Sim.Now);
                 else
@@ -428,9 +553,24 @@ namespace PanDulce.Runtime
         /// </summary>
         public bool TryClearance()
         {
-            if (!tuning.BoostsOn || !Day.CanShake || GameOver) return false;
+            return tuning.BoostsOn && TossSmall(tuning.ClearanceCost);
+        }
+
+        /// <summary>A shake paid in coins — the TwoIcons helper has no charge meter.</summary>
+        bool BuyShake()
+        {
+            if (!Day.CanShake || GameOver || Sim.Bodies.Count == 0) return false;
+            if (!Purse.TrySpend(tuning.HelperShakeCost)) return false;
+            Sim.DoShake();
+            return true;
+        }
+
+        /// <summary>Clears the two smallest desserts. cost 0 is the free one from the stamp card.</summary>
+        bool TossSmall(int cost)
+        {
+            if (!Day.CanShake || GameOver) return false;
             if (!Sim.HasAnyUpToTier(ClearanceMaxTier)) return false;
-            if (!Purse.TrySpend(tuning.ClearanceCost)) return false;
+            if (!Purse.TrySpend(cost)) return false;
 
             clearedBuffer.Clear();
             Sim.RemoveUpToTier(ClearanceMaxTier, clearedBuffer);
@@ -439,7 +579,7 @@ namespace PanDulce.Runtime
                     effects.MergeBurst(clearedBuffer[i].pos, clearedBuffer[i].tier,
                                        TierTable.EffectiveRadius(clearedBuffer[i].tier, tuning),
                                        tuning.ParticleScale);
-            Sim.AddFloat(SimField.CX, 200f, "Day-old clearance!");
+            Sim.AddFloat(SimField.CX, 120f, "Small ones cleared!");
             if (sfx != null) sfx.Play("serve");
             return true;
         }
@@ -449,8 +589,6 @@ namespace PanDulce.Runtime
             flyingTier = b.tier;
             int flyingSkin = b.skin;
             Vector2 stage = StageCoords.SimToStage(new Vector2(b.x, b.y));
-            Sim.AddFloat(b.x, b.y - TierTable.Er(b, tuning) - 8f,
-                         $"+${CoinPurse.ServePay(tuning, b.tier)}");
             if (effects != null) effects.ServeBurst(new Vector2(b.x, b.y), b.tier, tuning.ParticleScale);
             Sim.RemoveForServe(b);
             Shop.ServeInFlight = true;
@@ -482,7 +620,20 @@ namespace PanDulce.Runtime
             }
             Shop.CompleteServe(Sim.Now, tuning);
             Score.AddServe(orderTier);
-            Purse.Add(CoinPurse.ServePay(tuning, orderTier));
+            // The money appears where the customer is, on the handover — not over the pile a
+            // second earlier — and the chip counts it as the coins arrive.
+            int pay = CoinPurse.ServePay(tuning, orderTier);
+            Purse.Add(pay);
+            Coins.Launch(pay);
+            Vector2 counter = serveFlight != null
+                ? WorldToStage(serveFlight.transform.TransformPoint(StageCoords.Stage(ServeFlightView.Target)))
+                : ServeFlightView.Target;
+            sellFx.Sale(pay, counter, topBar != null ? WorldToStage(topBar.CoinWorldPosition) : counter);
+            if (tuning.Helper == HelperStyle.SaleReward && Streak.AddSale())
+            {
+                helperView.CardFull();
+                TossSmall(0);
+            }
             if (sfx != null) sfx.Play("serve");
             if (customer != null) customer.Celebrate();
             pendingBubbleTier = -1;
@@ -534,6 +685,10 @@ namespace PanDulce.Runtime
             Boost.Reset();
             Score.ResetRun();
             Purse.Reset();
+            Coins.Reset();
+            sellFx.Clear();
+            Streak.Reset();
+            Warning.Reset();
             TopOut.Reset();
             if (gameOverCard != null) gameOverCard.Hide();
             if (bubble != null) bubble.Hide();
@@ -547,6 +702,7 @@ namespace PanDulce.Runtime
         void OnMerged(int tier, Vector2 pos, int comboN)
         {
             Boost.AddMerge(tuning.ChargePerMerge);
+            Hint.OnMerge();
             Score.AddMerge(tier, comboN);
             // Burst radius follows the dessert's real size, so a 200% purin bursts 200% wide.
             // Combos escalate the burst (capped at 2x) and a x3 chain earns the discovery

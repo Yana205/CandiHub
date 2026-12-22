@@ -79,10 +79,12 @@ namespace PanDulce.Runtime
 
             // Coin chip on the right — serves pay in, the clearance boost draws out.
             Sprite coinArt = skin != null ? skin.CoinChip : null;
-            ViewFactory.Plate(t, "CoinChip", coinArt,
+            coinChip = ViewFactory.Plate(t, "CoinChip", coinArt,
                               316f, ChipY, 104f, ChipH, 10, ChipTint(coinArt), "Overlay", 2);
-            coinsLabel = ViewFactory.Label(t, "CoinsLabel", "$0",
+            coinsLabel = ViewFactory.Label(t, "CoinsLabel", "0",
                                            356f, ChipMidY, 60f, 15f, ChipInk(coinArt), "Overlay", 3);
+            if (coinChip != null) chipScaleHome = coinChip.transform.localScale;
+            if (coinsLabel != null) coinsScaleHome = coinsLabel.transform.localScale;
         }
 
         /// <summary>Untinted when the drawing carries its own colour, else the flat chip fill.</summary>
@@ -91,13 +93,37 @@ namespace PanDulce.Runtime
         /// <summary>The art's pill is cream, so the figure has to darken to stay legible.</summary>
         static Color ChipInk(Sprite art) => art != null ? Palette.Crust : Palette.Cream;
 
+        const float BumpSec = 0.3f;
+        SpriteRenderer coinChip;
+        Vector3 chipScaleHome = Vector3.one, coinsScaleHome = Vector3.one;
+        float bumpAt = -1f;
+
+        /// <summary>World position of the drawn coin, where flying coins should land.</summary>
+        public Vector3 CoinWorldPosition
+            => coinChip == null ? transform.position
+             : coinChip.transform.TransformPoint(new Vector3(-coinChip.size.x * 0.36f, 0f, 0f));
+
+        /// <summary>A coin arrived: the chip and its number hop once.</summary>
+        public void BumpCoins() => bumpAt = Time.time;
+
+        void Bump()
+        {
+            if (bumpAt < 0f) return;
+            float k = (Time.time - bumpAt) / BumpSec;
+            float s = k >= 1f ? 1f : 1f + 0.22f * Mathf.Sin(k * Mathf.PI);
+            if (k >= 1f) bumpAt = -1f;
+            if (coinChip != null) coinChip.transform.localScale = chipScaleHome * s;
+            if (coinsLabel != null) coinsLabel.transform.localScale = coinsScaleHome * s;
+        }
+
         public void Sync(int served, int coins)
         {
             if (!IsBuilt) return;
+            Bump();
             if (served != shownServed && customersLabel != null)
             { shownServed = served; customersLabel.text = served.ToString(); }
             if (coins != shownCoins && coinsLabel != null)
-            { shownCoins = coins; coinsLabel.text = $"${coins}"; }
+            { shownCoins = coins; coinsLabel.text = coins.ToString(); }   // the art is the coin
         }
     }
 }

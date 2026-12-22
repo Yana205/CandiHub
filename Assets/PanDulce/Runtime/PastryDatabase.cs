@@ -54,6 +54,11 @@ namespace PanDulce.Runtime
                  "takes up more room in the pile.")]
         [SerializeField] float[] artScale = new float[0];
 
+        [Tooltip("Per-tier stretch of the drawing in the box (x, y; 1 = as painted). Makes the " +
+                 "silhouettes differ more — squat mochi, tall purin. Look only: the circle the " +
+                 "desserts collide with does not change, so keep it near 1.")]
+        [SerializeField] Vector2[] boxShape = new Vector2[0];
+
         [Tooltip("Per-tier CASE size (1 = 100%) — presentation only. Scales the icon in the " +
                  "glass case, order bubble, next plaque and serve flight, never the pile or " +
                  "physics. Keeps the shop window tidy however wild the play sizes get.")]
@@ -147,6 +152,11 @@ namespace PanDulce.Runtime
         public float TierSize(int tier)
             => (artScale != null && tier >= 0 && tier < artScale.Length && artScale[tier] > 0f)
                ? artScale[tier] : 1f;
+
+        /// <summary>Stretch of the pile drawing. Unset tiers draw exactly as painted.</summary>
+        public Vector2 BoxShape(int tier)
+            => (boxShape != null && tier >= 0 && tier < boxShape.Length
+                && boxShape[tier].x > 0f && boxShape[tier].y > 0f) ? boxShape[tier] : Vector2.one;
 
         /// <summary>
         /// CASE size multiplier (1 = 100%) — presentation only, for fixed-radius chrome icons.
