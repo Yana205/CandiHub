@@ -112,7 +112,7 @@ namespace PanDulce.Editor
                          / StageCoords.PX;
             // Keep the line inside the box: above the floor with room for one mochi, below
             // the mouth — a stray drag into the sky must not create an unreachable line.
-            float clamped = Mathf.Clamp(simY, 10f, tuning.FloorY - 30f);
+            float clamped = Mathf.Clamp(simY, -40f, tuning.FloorY - 30f);   // -29 is the box's back rim
 
             bool offsetStray = root.localPosition.sqrMagnitude > 1e-10f
                             || content.localPosition.sqrMagnitude > 1e-10f;

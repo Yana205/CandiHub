@@ -108,8 +108,9 @@ namespace PanDulce.Runtime
                 if (b.bornOfMerge && b.spawnT < 0.05f && !wobbleAt.ContainsKey(b))
                     wobbleAt[b] = Time.time;
                 float wob = Wobble(b);
-                sr.transform.localScale = new Vector3((1f + b.squish * 0.6f + wob) * s * highlight,
-                                                       (1f - b.squish - wob) * s * highlight, 1f);
+                Vector2 shape = database != null ? database.BoxShape(b.tier) : Vector2.one;
+                sr.transform.localScale = new Vector3((1f + b.squish * 0.6f + wob) * s * highlight * shape.x,
+                                                       (1f - b.squish - wob) * s * highlight * shape.y, 1f);
                 sr.color = Color.white;
 
                 // The wanted dessert wears a pulsing ring until it is tapped (§7.6).

@@ -30,6 +30,15 @@ namespace PanDulce.Core
         /// <summary>Fraction of the grace period elapsed, 0→1. For UI.</summary>
         public float DangerFraction(float grace) => grace <= 0f ? 0f : Mathf.Clamp01(DangerT / grace);
 
+        /// <summary>Grown in, old enough and slow enough to be blamed for a full box.</summary>
+        public static bool Settled(Body b, float now)
+            => !b.dead && b.spawnT >= 1f && now - b.bornAt >= SettledAge
+               && Mathf.Abs(b.vy) <= SettledSpeed;
+
+        /// <summary>The height that is judged against the line — see ISimConfig.TopOutEdge.</summary>
+        public static float Top(Body b, ISimConfig cfg)
+            => b.y - TierTable.Er(b, cfg) * cfg.TopOutEdge;
+
         /// <summary>Advances the watch. Returns true on the frame the run should end.</summary>
         public bool Tick(float dt, IReadOnlyList<Body> bodies, float now, ISimConfig cfg)
         {
@@ -41,11 +50,7 @@ namespace PanDulce.Core
             for (int i = 0; i < bodies.Count; i++)
             {
                 Body b = bodies[i];
-                if (b.dead) continue;
-                if (b.spawnT < 1f) continue;                        // still popping in
-                if (now - b.bornAt < SettledAge) continue;          // too young to blame
-                if (Mathf.Abs(b.vy) > SettledSpeed) continue;       // still in motion
-                if (b.y < line) { over = true; break; }
+                if (Settled(b, now) && Top(b, cfg) < line) { over = true; break; }
             }
 
             if (over)

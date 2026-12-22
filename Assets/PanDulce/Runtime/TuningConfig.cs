@@ -80,6 +80,12 @@ namespace PanDulce.Runtime
 
         public bool TopOut => data.TopOut;
         public float TopOutLine => data.TopOutLine;
+        public float TopOutEdge => data.TopOutEdge;
+        public float DropY => data.DropY;
+        public HintStyle Hint => (HintStyle)data.hintStyle;
+        public HelperStyle Helper => (HelperStyle)data.helperStyle;
+        public int HelperShakeCost => data.helperShakeCost;
+        public int HelperTossCost => data.helperTossCost;
         public float TopOutGrace => data.TopOutGrace;
         public bool ShowDangerLine => data.ShowDangerLine;
 

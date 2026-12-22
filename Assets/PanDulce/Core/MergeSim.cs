@@ -649,7 +649,7 @@ namespace PanDulce.Core
             if (!canDrop || Now < canDropAt) return false;
             float r = TierTable.EffectiveRadius(CurTier, cfg);
             Body b = MakeBody(Mathf.Clamp(aimX, cfg.WallLeft + r, cfg.WallRight - r),
-                              SimField.DropY, CurTier, 1f);
+                              cfg.DropY, CurTier, 1f);
             b.skin = CurSkin;
             b.vy = cfg.DropVy;
             canDropAt = Now + cfg.DropCooldown;
