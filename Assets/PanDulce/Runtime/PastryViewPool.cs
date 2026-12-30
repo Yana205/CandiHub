@@ -108,7 +108,7 @@ namespace PanDulce.Runtime
                 if (b.bornOfMerge && b.spawnT < 0.05f && !wobbleAt.ContainsKey(b))
                     wobbleAt[b] = Time.time;
                 float wob = Wobble(b);
-                Vector2 shape = database != null ? database.BoxShape(b.tier) : Vector2.one;
+                Vector2 shape = database != null ? database.DrawStretch(b.tier) : Vector2.one;
                 sr.transform.localScale = new Vector3((1f + b.squish * 0.6f + wob) * s * highlight * shape.x,
                                                        (1f - b.squish - wob) * s * highlight * shape.y, 1f);
                 sr.color = Color.white;
@@ -121,7 +121,9 @@ namespace PanDulce.Runtime
                     ring.transform.localPosition = sr.transform.localPosition;
                     float pulse = 1.18f + 0.08f * Mathf.Sin(Time.time * (2f * Mathf.PI / 0.9f));
                     float rs = er * pulse / RingBakedRadius;   // hugs the dessert, whatever size it is
-                    ring.transform.localScale = new Vector3(rs, rs, 1f);
+                    Vector2 oval = database != null ? database.BoxShape(b.tier) : Vector2.one;
+                    ring.transform.localScale = new Vector3(rs * oval.x, rs * oval.y, 1f);
+                    ring.transform.localEulerAngles = sr.transform.localEulerAngles;
                 }
                 else if (ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
             }

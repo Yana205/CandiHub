@@ -52,7 +52,8 @@ namespace PanDulce.Runtime
 
             float r = TierTable.EffectiveRadius(tier, sizeScale,
                                                 database != null ? database.TierSize(tier) : 1f);
-            float x = Mathf.Clamp(aimX, wallL + r, wallR - r);
+            float halfW = r * (database != null ? database.BoxShape(tier).x : 1f);
+            float x = Mathf.Clamp(aimX, wallL + halfW, wallR - halfW);
 
             // Only x follows the finger; y and z stay at the authored height. The node itself
             // was dragged sideways in the scene, which drew the dessert 23 px left of where it
@@ -71,7 +72,7 @@ namespace PanDulce.Runtime
             ViewFactory.SetIcon(held, r);   // r already carries the dessert's size
             if (held != null && database != null)
                 held.transform.localScale = Vector3.Scale(held.transform.localScale,
-                                                          new Vector3(database.BoxShape(tier).x, database.BoxShape(tier).y, 1f));
+                                                          new Vector3(database.DrawStretch(tier).x, database.DrawStretch(tier).y, 1f));
         }
     }
 }

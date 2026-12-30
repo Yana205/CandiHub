@@ -20,7 +20,9 @@ The last keys pressed are saved in `Assets/PanDulce/Config/Tuning.asset`.
 - No red line while there is room. Then "Box is almost full", then "Too full! 2, 1".
 - Selling: dots fill around the dessert, "Sold! +8" at the counter, coins fly to the coin
   chip, and the number goes up as they land.
-- The five desserts look clearly different in size, and none sinks into another too much.
+- The five desserts look clearly different: flat mochi, tall purin, oval melon pan, round
+  donut, wide roll cake. They should touch where they look like they touch, and turn
+  themselves upright. To change a shape, edit Box Shape in `Config/Pastries.asset` (1, 1 = round).
 
 ## Not checked in Unity yet
 

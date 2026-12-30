@@ -166,6 +166,14 @@ namespace PanDulce.Core
         public float TimeScale => timeScale;
         public bool Paused => paused;
 
+        /// <summary>Half-width and half-height per tier, in radii. Empty = circles (classic).</summary>
+        public UnityEngine.Vector2[] tierShape = new UnityEngine.Vector2[0];
+
+        public UnityEngine.Vector2 TierShape(int tier)
+            => (tierShape != null && tier >= 0 && tier < tierShape.Length
+                && tierShape[tier].x > 0f && tierShape[tier].y > 0f)
+               ? tierShape[tier] : UnityEngine.Vector2.one;
+
         public float TierSize(int tier)
             => (tierSize != null && tier >= 0 && tier < tierSize.Length && tierSize[tier] > 0f)
                ? tierSize[tier] : 1f;

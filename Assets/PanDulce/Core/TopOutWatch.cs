@@ -37,7 +37,7 @@ namespace PanDulce.Core
 
         /// <summary>The height that is judged against the line — see ISimConfig.TopOutEdge.</summary>
         public static float Top(Body b, ISimConfig cfg)
-            => b.y - TierTable.Er(b, cfg) * cfg.TopOutEdge;
+            => b.y - BodyShape.HalfHeight(b, TierTable.Er(b, cfg), cfg.TierShape(b.tier)) * cfg.TopOutEdge;
 
         /// <summary>Advances the watch. Returns true on the frame the run should end.</summary>
         public bool Tick(float dt, IReadOnlyList<Body> bodies, float now, ISimConfig cfg)

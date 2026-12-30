@@ -127,5 +127,9 @@ namespace PanDulce.Core
         /// Pastries.asset — they travel with a dessert when Studio reorders the merge chain.
         /// </summary>
         float TierSize(int tier);
+
+        /// <summary>The oval this dessert collides with: half-width and half-height, in radii.
+        /// (1, 1) = the classic circle. See <see cref="BodyShape"/>.</summary>
+        UnityEngine.Vector2 TierShape(int tier);
     }
 }

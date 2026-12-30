@@ -317,7 +317,8 @@ namespace PanDulce.Runtime
             if (!watchedDrop.dead && watchedDrop.vy > 0f) return;
             if (!watchedDrop.dead && effects != null)
                 effects.LandPuff(new Vector2(watchedDrop.x,
-                                             watchedDrop.y + TierTable.Er(watchedDrop, tuning)),
+                                             watchedDrop.y + TierTable.Er(watchedDrop, tuning)
+                                                           * tuning.TierShape(watchedDrop.tier).y),
                                  tuning.ParticleScale);
             watchedDrop = null;
         }

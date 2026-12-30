@@ -100,5 +100,9 @@ namespace PanDulce.Runtime
         /// </summary>
         public float TierSize(int tier)
             => pastries != null ? pastries.TierSize(tier) : data.TierSize(tier);
+
+        /// <summary>The oval each dessert collides with — same source as TierSize.</summary>
+        public Vector2 TierShape(int tier)
+            => pastries != null ? pastries.BoxShape(tier) : data.TierShape(tier);
     }
 }
