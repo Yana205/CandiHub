@@ -54,6 +54,16 @@ namespace PanDulce.Runtime
                  "takes up more room in the pile.")]
         [SerializeField] float[] artScale = new float[0];
 
+        [Tooltip("Per-tier shape in the box: half-width and half-height, in radii (1, 1 = round). " +
+                 "Squat mochi, tall purin. Changes BOTH the drawing and what the dessert collides " +
+                 "with, so stretched desserts still touch where they look like they touch.")]
+        [SerializeField] Vector2[] boxShape = new Vector2[0];
+
+        [Tooltip("How much of its radius-200 circle each painting really fills (half-width, " +
+                 "half-height). Lets the drawing be stretched to exactly the shape above. Measure " +
+                 "again only if the painting changes.")]
+        [SerializeField] Vector2[] artHalf = new Vector2[0];
+
         [Tooltip("Per-tier CASE size (1 = 100%) — presentation only. Scales the icon in the " +
                  "glass case, order bubble, next plaque and serve flight, never the pile or " +
                  "physics. Keeps the shop window tidy however wild the play sizes get.")]
@@ -147,6 +157,21 @@ namespace PanDulce.Runtime
         public float TierSize(int tier)
             => (artScale != null && tier >= 0 && tier < artScale.Length && artScale[tier] > 0f)
                ? artScale[tier] : 1f;
+
+        /// <summary>The oval the dessert collides with, in radii. Unset tiers are round.</summary>
+        public Vector2 BoxShape(int tier)
+            => (boxShape != null && tier >= 0 && tier < boxShape.Length
+                && boxShape[tier].x > 0f && boxShape[tier].y > 0f) ? boxShape[tier] : Vector2.one;
+
+        /// <summary>Stretch that makes the painting fill BoxShape. Unset tiers draw as painted.</summary>
+        public Vector2 DrawStretch(int tier)
+        {
+            if (boxShape == null || tier < 0 || tier >= boxShape.Length
+                || boxShape[tier].x <= 0f || boxShape[tier].y <= 0f) return Vector2.one;
+            Vector2 art = artHalf != null && tier < artHalf.Length
+                          && artHalf[tier].x > 0f && artHalf[tier].y > 0f ? artHalf[tier] : Vector2.one;
+            return new Vector2(boxShape[tier].x / art.x, boxShape[tier].y / art.y);
+        }
 
         /// <summary>
         /// CASE size multiplier (1 = 100%) — presentation only, for fixed-radius chrome icons.

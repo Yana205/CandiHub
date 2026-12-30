@@ -61,8 +61,14 @@ MonoBehaviour:
     coinPerTier: 3
     clearanceCost: 30
     topOut: 1
-    topOutLine: 10
+    topOutLine: -29
+    topOutEdge: 1
     topOutGrace: 2.2
+    dropY: -82
+    hintStyle: 2
+    helperStyle: 2
+    helperShakeCost: 10
+    helperTossCost: 20
     showDangerLine: 1
     timeScale: 1
     paused: 0

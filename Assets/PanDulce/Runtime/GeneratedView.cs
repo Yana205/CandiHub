@@ -32,6 +32,9 @@ namespace PanDulce.Runtime
         [Tooltip("Hand-drawn chrome art. Empty = the generated rounded rects are drawn instead.")]
         [SerializeField] protected UiSkin skin;
 
+        /// <summary>The chrome art, for views GameRoot builds at run time.</summary>
+        public UiSkin Skin => skin;
+
         [SerializeField, HideInInspector] Transform content;
 
         /// <summary>

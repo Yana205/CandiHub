@@ -272,6 +272,12 @@ namespace PanDulce.Core
                 b.rot += b.vrot * dt;
                 float cap = 3f * rotAmt + 0.15f;
                 b.vrot = Mathf.Clamp(b.vrot, -cap, cap) * 0.99f;
+                if (!BodyShape.IsRound(cfg.TierShape(b.tier)))
+                {
+                    float full = 2f * Mathf.PI;
+                    float lean = Mathf.Round(b.rot / full) * full - b.rot;
+                    b.rot += lean * Mathf.Min(1f, BodyShape.RightingRate * dt);
+                }
                 b.squish *= (1f - 6f * dt);
                 if (b.spawnT < 1f) b.spawnT = Mathf.Min(1f, b.spawnT + dt / cfg.MergeGrowTime);
             }
@@ -290,6 +296,14 @@ namespace PanDulce.Core
                     float ra = TierTable.Er(a, cfg), rc = TierTable.Er(c, cfg);
                     float dx = c.x - a.x, dy = c.y - a.y;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    // Mass stays on the plain radius; only the reach follows the shape.
+                    float ma = ra * ra, mc = rc * rc;
+                    if (d > 0.01f)
+                    {
+                        float ux = dx / d, uy = dy / d;
+                        ra = BodyShape.Edge(a, ra, cfg.TierShape(a.tier), ux, uy);
+                        rc = BodyShape.Edge(c, rc, cfg.TierShape(c.tier), -ux, -uy);
+                    }
                     float min = ra + rc;
 
                     // Kin = mergeable partners: same tier, ANY color (Yana, 2026-08-11 —
@@ -366,16 +380,16 @@ namespace PanDulce.Core
                         if (kin && pull > 0f && d < min * KinPullRange && d > 0.01f &&
                             a.spawnT > 0.55f && c.spawnT > 0.55f)
                         {
-                            float g = pull * dt, ux = dx / d, uy = dy / d;
-                            a.vx += ux * g; a.vy += uy * g;
-                            c.vx -= ux * g; c.vy -= uy * g;
+                            float g = pull * dt / d;
+                            a.vx += dx * g; a.vy += dy * g;
+                            c.vx -= dx * g; c.vy -= dy * g;
                         }
                         continue;
                     }
                     if (d < 0.01f) { d = 0.01f; dx = 0.01f; dy = 0f; }
                     float nx = dx / d, ny = dy / d;
 
-                    float ma = ra * ra, mc = rc * rc, tm = ma + mc, ov = min - d;   // mass = r²
+                    float tm = ma + mc, ov = min - d;   // mass = r²
                     a.x -= nx * ov * (mc / tm); a.y -= ny * ov * (mc / tm);
                     c.x += nx * ov * (ma / tm); c.y += ny * ov * (ma / tm);
 
@@ -411,27 +425,29 @@ namespace PanDulce.Core
                 Body b = Bodies[i];
                 if (b.dead) continue;
                 float r = TierTable.Er(b, cfg);
+                float halfW = BodyShape.HalfWidth(b, r, cfg.TierShape(b.tier));
+                float halfH = BodyShape.HalfHeight(b, r, cfg.TierShape(b.tier));
 
                 // The wall spin is an assignment, not an impulse — left ungated it would
                 // overwrite the rest damping every substep for anything leaning on a wall.
-                if (b.x - r < cfg.WallLeft)
+                if (b.x - halfW < cfg.WallLeft)
                 {
-                    b.x = cfg.WallLeft + r;
+                    b.x = cfg.WallLeft + halfW;
                     b.vx = Mathf.Abs(b.vx) * e;
                     if (!b.atRest) b.vrot = -b.vy / r * 0.4f * rotAmt;
                 }
-                if (b.x + r > cfg.WallRight)
+                if (b.x + halfW > cfg.WallRight)
                 {
-                    b.x = cfg.WallRight - r;
+                    b.x = cfg.WallRight - halfW;
                     b.vx = -Mathf.Abs(b.vx) * e;
                     if (!b.atRest) b.vrot = b.vy / r * 0.4f * rotAmt;
                 }
 
                 float fy = SimField.FloorAt(b.x, cfg.FloorSag, cfg.FloorY);
-                if (b.y + r > fy)
+                if (b.y + halfH > fy)
                 {
                     float vi = b.vy;
-                    b.y = fy - r;
+                    b.y = fy - halfH;
                     b.vy = -Mathf.Abs(b.vy) * e * 0.6f;
                     if (Mathf.Abs(b.vy) < FloorSleepVy) b.vy = 0f;
                     b.vx *= (1f - cfg.GroundFriction * dt);                              // friction
@@ -647,9 +663,9 @@ namespace PanDulce.Core
         public bool Drop(float aimX, bool canDrop)
         {
             if (!canDrop || Now < canDropAt) return false;
-            float r = TierTable.EffectiveRadius(CurTier, cfg);
+            float r = TierTable.EffectiveRadius(CurTier, cfg) * cfg.TierShape(CurTier).x;
             Body b = MakeBody(Mathf.Clamp(aimX, cfg.WallLeft + r, cfg.WallRight - r),
-                              SimField.DropY, CurTier, 1f);
+                              cfg.DropY, CurTier, 1f);
             b.skin = CurSkin;
             b.vy = cfg.DropVy;
             canDropAt = Now + cfg.DropCooldown;
@@ -685,7 +701,9 @@ namespace PanDulce.Core
                 if (b.dead || b.tier != orderTier) continue;
                 float dx = b.x - x, dy = b.y - y;
                 float d = Mathf.Sqrt(dx * dx + dy * dy);
-                if (d < TierTable.Er(b, cfg) + tolerance && d < bd) { bd = d; best = b; }
+                float reach = TierTable.Er(b, cfg);
+                if (d > 0.01f) reach = BodyShape.Edge(b, reach, cfg.TierShape(b.tier), -dx / d, -dy / d);
+                if (d < reach + tolerance && d < bd) { bd = d; best = b; }
             }
             return best;
         }

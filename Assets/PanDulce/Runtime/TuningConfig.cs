@@ -80,6 +80,12 @@ namespace PanDulce.Runtime
 
         public bool TopOut => data.TopOut;
         public float TopOutLine => data.TopOutLine;
+        public float TopOutEdge => data.TopOutEdge;
+        public float DropY => data.DropY;
+        public HintStyle Hint => (HintStyle)data.hintStyle;
+        public HelperStyle Helper => (HelperStyle)data.helperStyle;
+        public int HelperShakeCost => data.helperShakeCost;
+        public int HelperTossCost => data.helperTossCost;
         public float TopOutGrace => data.TopOutGrace;
         public bool ShowDangerLine => data.ShowDangerLine;
 
@@ -94,5 +100,9 @@ namespace PanDulce.Runtime
         /// </summary>
         public float TierSize(int tier)
             => pastries != null ? pastries.TierSize(tier) : data.TierSize(tier);
+
+        /// <summary>The oval each dessert collides with — same source as TierSize.</summary>
+        public Vector2 TierShape(int tier)
+            => pastries != null ? pastries.BoxShape(tier) : data.TierShape(tier);
     }
 }

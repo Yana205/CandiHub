@@ -74,6 +74,12 @@ namespace PanDulce.Runtime
                 new Tone(1175f, 0.05f, 0.13f, 0, 0.08f),
             });
 
+            clips["coin"] = Bake("coin", new[]
+            {
+                new Tone(1568f, 0f, 0.05f, 0, 0.06f),
+                new Tone(2093f, 0.04f, 0.12f, 0, 0.06f),
+            });
+
             clips["serve"] = Bake("serve", new[]
             {
                 new Tone(523f, 0f, 0.12f, 0, 0.13f),

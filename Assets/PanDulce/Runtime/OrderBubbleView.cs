@@ -203,10 +203,12 @@ namespace PanDulce.Runtime
                 ViewFactory.Place(nameLabel, nameHomeLeft - half, nameHomeY, nameHomeW + extra);
         }
 
-        public void Show(int tier, float now)
+        public void Show(int tier, float now, int pay = 0)
         {
             if (!IsBuilt || tier < 0) { Hide(); return; }
             SetVisible(true);
+            // Says what to do AND what it earns, before the sale rather than after it.
+            if (hintLabel != null && pay > 0) hintLabel.text = $"Hold it to sell for {pay} coins!";
             shownAt = now;
             if (tier != shownTier) Apply(tier);
         }

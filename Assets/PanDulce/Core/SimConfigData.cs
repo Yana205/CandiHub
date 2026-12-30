@@ -83,7 +83,16 @@ namespace PanDulce.Core
         // DROP_Y 36 → FLOOR 442 column, and this frame's column is 36 → 372.
         public bool topOut = true;
         public float topOutLine = 82f;
+        public float topOutEdge = 0f;
         public float topOutGrace = 2.2f;
+        public float dropY = SimField.DropY;
+
+        // Which version of the first hint and of the helpers is live. View-only, like
+        // clothColorIndex. 0 = what the game shipped with.
+        public int hintStyle = 0;
+        public int helperStyle = 0;
+        public int helperShakeCost = 10;
+        public int helperTossCost = 20;
         public bool showDangerLine = true;
 
         // Editor-only
@@ -149,11 +158,21 @@ namespace PanDulce.Core
 
         public bool TopOut => topOut;
         public float TopOutLine => topOutLine;
+        public float TopOutEdge => topOutEdge;
+        public float DropY => dropY;
         public float TopOutGrace => topOutGrace;
         public bool ShowDangerLine => showDangerLine;
 
         public float TimeScale => timeScale;
         public bool Paused => paused;
+
+        /// <summary>Half-width and half-height per tier, in radii. Empty = circles (classic).</summary>
+        public UnityEngine.Vector2[] tierShape = new UnityEngine.Vector2[0];
+
+        public UnityEngine.Vector2 TierShape(int tier)
+            => (tierShape != null && tier >= 0 && tier < tierShape.Length
+                && tierShape[tier].x > 0f && tierShape[tier].y > 0f)
+               ? tierShape[tier] : UnityEngine.Vector2.one;
 
         public float TierSize(int tier)
             => (tierSize != null && tier >= 0 && tier < tierSize.Length && tierSize[tier] > 0f)
